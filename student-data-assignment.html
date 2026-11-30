@@ -1,0 +1,112 @@
+<div style="max-width: 820px; font-family: Arial, Helvetica, sans-serif; color: #1f2933; line-height: 1.5;">
+
+    <h2 style="color: #4b2e83; margin-bottom: 4px;">Harvest to Screen: Build an Ag Data Web Page</h2>
+    <p style="margin-top: 0; color: #52606d;"><strong>In-class team activity</strong> &middot; about 25 minutes &middot; your 4-person supply chain team</p>
+    
+    <div style="background: #f3f0f9; border-left: 5px solid #4b2e83; padding: 12px 16px; margin: 16px 0;">
+    <p style="margin: 0;"><strong>Your goal:</strong> Build one web page that helps your link in our Minnesota agriculture supply chain make a single decision using real public data. You will use an AI assistant (LLM) to write the code. Your job is to direct it, read what it built, and prove the data is real.</p>
+    </div>
+    
+    <h3 style="color: #4b2e83;">1. Pick your roles (1 minute)</h3>
+    <table style="border-collapse: collapse; width: 100%; margin-bottom: 12px;">
+    <thead>
+    <tr style="background: #4b2e83; color: #ffffff;">
+    <th style="padding: 8px; text-align: left; border: 1px solid #d9d2e9;">Role</th>
+    <th style="padding: 8px; text-align: left; border: 1px solid #d9d2e9;">What you do</th>
+    </tr>
+    </thead>
+    <tbody>
+    <tr>
+    <td style="padding: 8px; border: 1px solid #d9d2e9;"><strong>Scout</strong></td>
+    <td style="padding: 8px; border: 1px solid #d9d2e9;">Finds the dataset, its URL, and the field names the team needs.</td>
+    </tr>
+    <tr style="background: #faf9fc;">
+    <td style="padding: 8px; border: 1px solid #d9d2e9;"><strong>Prompter</strong></td>
+    <td style="padding: 8px; border: 1px solid #d9d2e9;">Drives the conversation with the LLM and refines the prompt.</td>
+    </tr>
+    <tr>
+    <td style="padding: 8px; border: 1px solid #d9d2e9;"><strong>Reader</strong></td>
+    <td style="padding: 8px; border: 1px solid #d9d2e9;">Reads the generated code aloud and marks where data comes in, where it is kept, and where it changes.</td>
+    </tr>
+    <tr style="background: #faf9fc;">
+    <td style="padding: 8px; border: 1px solid #d9d2e9;"><strong>Logger</strong></td>
+    <td style="padding: 8px; border: 1px solid #d9d2e9;">Keeps the AI log: each prompt, what the LLM got wrong, and what the team checked.</td>
+    </tr>
+    </tbody>
+    </table>
+    
+    <h3 style="color: #4b2e83;">2. Write your decision question (2 minutes)</h3>
+    <p>One sentence about a decision your link in the chain actually faces. Example: <em>"Should our co-op hold or sell corn this month?"</em></p>
+    
+    <h3 style="color: #4b2e83;">3. Choose a data source (3 minutes)</h3>
+    <p>Start with one of these, or find a better public source that fits your question.</p>
+    <table style="border-collapse: collapse; width: 100%; margin-bottom: 12px;">
+    <thead>
+    <tr style="background: #4b2e83; color: #ffffff;">
+    <th style="padding: 8px; text-align: left; border: 1px solid #d9d2e9;">Source</th>
+    <th style="padding: 8px; text-align: left; border: 1px solid #d9d2e9;">What it holds</th>
+    <th style="padding: 8px; text-align: left; border: 1px solid #d9d2e9;">How to get it</th>
+    </tr>
+    </thead>
+    <tbody>
+    <tr>
+    <td style="padding: 8px; border: 1px solid #d9d2e9;"><a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a></td>
+    <td style="padding: 8px; border: 1px solid #d9d2e9;">Historical and forecast weather for any latitude/longitude, back to 1940</td>
+    <td style="padding: 8px; border: 1px solid #d9d2e9;">Free web API, no key needed</td>
+    </tr>
+    <tr style="background: #faf9fc;">
+    <td style="padding: 8px; border: 1px solid #d9d2e9;"><a href="https://quickstats.nass.usda.gov/" target="_blank" rel="noopener">USDA NASS Quick Stats</a> (web tool)</td>
+    <td style="padding: 8px; border: 1px solid #d9d2e9;">Crop yields, acres planted, prices, and livestock by state and county</td>
+    <td style="padding: 8px; border: 1px solid #d9d2e9;">Point-and-click, then download as CSV</td>
+    </tr>
+    <tr>
+    <td style="padding: 8px; border: 1px solid #d9d2e9;"><a href="https://quickstats.nass.usda.gov/api" target="_blank" rel="noopener">USDA NASS Quick Stats API</a></td>
+    <td style="padding: 8px; border: 1px solid #d9d2e9;">The same NASS data, pulled by code</td>
+    <td style="padding: 8px; border: 1px solid #d9d2e9;">Free API key required</td>
+    </tr>
+    </tbody>
+    </table>
+    
+    <h3 style="color: #4b2e83;">4. Build the page with your LLM (10 minutes)</h3>
+    <p>Paste this starter prompt and fill in the brackets. Expect to refine it; the first answer is rarely the final one.</p>
+    <pre style="background: #1f2933; color: #f5f7fa; padding: 14px; border-radius: 6px; white-space: pre-wrap; font-family: Consolas, Menlo, monospace; font-size: 14px;">Build one self-contained HTML file that answers this question for a Minnesota agriculture supply chain: [your question].
+    Use this data source: [URL or file name]. The fields I need are: [fields].
+    Add a dropdown or slider to filter by [county / year / crop] and a chart that updates when I change it.
+    Add comments that explain, in plain English, where the data comes from and where it is stored.</pre>
+    <p>Save the result as a <code>.html</code> file and open it in your browser.</p>
+    
+    <div style="background: #fff8e6; border-left: 5px solid #d69e2e; padding: 12px 16px; margin: 16px 0;">
+    <p style="margin: 0 0 6px 0;"><strong>Check before you show:</strong></p>
+    <ul style="margin: 0; padding-left: 20px;">
+    <li>Does the page show <em>real</em> data? How do you know?</li>
+    <li>If the numbers look smooth and round, ask the LLM directly whether it made up sample data.</li>
+    <li>If something breaks, do not just ask the LLM to "fix it." First figure out <em>where your data actually lives</em>.</li>
+    </ul>
+    </div>
+    
+    <h3 style="color: #4b2e83;">5. Read the code (during the build)</h3>
+    <p><strong>Reader:</strong> mark three spots in the code and be ready to point to them:</p>
+    <ol>
+    <li>Where the data comes <strong>in</strong></li>
+    <li>Where the data is <strong>kept</strong> while the page runs</li>
+    <li>Where the data is <strong>changed</strong> (filtered, summed, charted)</li>
+    </ol>
+    
+    <h3 style="color: #4b2e83;">6. Show it (60 seconds per team)</h3>
+    <p>Demo your page to the class and answer one question: <strong>Where does your data live right now?</strong></p>
+    
+    <h3 style="color: #4b2e83;">7. Submit</h3>
+    <ul>
+    <li><strong>Team:</strong> commit your HTML page and AI log to your team repo.</li>
+    <li><strong>Individual:</strong> complete the exit slip in Canvas before you leave.</li>
+    </ul>
+    
+    <div style="background: #f3f0f9; border-left: 5px solid #4b2e83; padding: 12px 16px; margin: 16px 0;">
+    <p style="margin: 0 0 6px 0;"><strong>Exit slip (individual, 2 minutes)</strong></p>
+    <ol style="margin: 0; padding-left: 20px;">
+    <li>Where does your team's data live right now, and who could change it without you knowing?</li>
+    <li>Name one thing your storefront would need to store for its signal to be trusted next week.</li>
+    </ol>
+    </div>
+    
+    </div>
