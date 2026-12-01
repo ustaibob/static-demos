@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Train an Attention Head</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: classroom explainer, calm and exact, projected or on a phone.
+   IDEA: the card-and-chip table from the OPMT 375 activity, computed for real.
+   PICTURE: the sentence as seats with poker-chip stacks = attention weights, prediction at the blank.
+   COLOUR and TYPE: white, ink, red accent for the winning stack, slate chips; Source Serif 4 titles + Inter.
+   LAYOUT: title, live finding, picture, controls, sentence builder, stats + error chart, mapping notes. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10191e);--ink:light-dark(#121212,#e8eef1);--mute:light-dark(#5b6670,#9fb0ba);
+--red:light-dark(#e3120b,#ff5a4f);--slate:light-dark(#2e6f8e,#6fb3d2);--panel:light-dark(#e3ecf0,#18262d);--rule:light-dark(#c9d6dc,#2a3c45);--chipEdge:light-dark(#fff,#10191e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3.5vw,48px) max(5vw,16px);max-width:1240px;margin:0 auto}
+.tab{display:inline-block;background:var(--red);color:#fff;font-weight:600;font-size:13px;padding:3px 10px;margin-bottom:12px}
+h1{font:600 clamp(30px,4.6vw,48px)/1.05 "Source Serif 4",Georgia,serif;margin:0 0 10px;text-wrap:balance}
+h2{font:600 22px/1.2 "Source Serif 4",Georgia,serif;margin:0 0 10px}
+.lead{font-size:17px;max-width:68ch;margin:0;color:var(--ink)}
+.lead b{color:var(--red)}
+.fig{position:relative;min-height:320px;border-top:3px solid var(--ink);border-bottom:1px solid var(--rule);margin-top:18px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:16px 0}
+button,select{font:500 16px Inter,system-ui,sans-serif;min-height:44px;padding:0 16px;border:1px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer;border-radius:0}
+button.pri{background:var(--ink);color:var(--bg)}button[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+button:focus-visible,select:focus-visible{outline:3px solid var(--slate);outline-offset:2px}
+.steps{font-variant-numeric:tabular-nums;color:var(--mute);margin-left:auto;white-space:nowrap}
+.build{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;background:var(--panel);padding:14px}
+.build label{font-size:13px;color:var(--mute);display:grid;gap:4px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:clamp(16px,3vw,40px);border-top:1px solid var(--rule);padding-top:20px}
+.stat{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;margin:0 0 14px}
+.stat dt{color:var(--mute)}.stat dd{margin:0;font-variant-numeric:tabular-nums;text-align:right;font-weight:600}
+.meter{height:8px;background:var(--panel);grid-column:1/-1;margin-bottom:8px}.meter i{display:block;height:100%;background:var(--slate)}
+.meter.mk i{background:var(--mute)}
+.strat{border-left:3px solid var(--red);padding:6px 12px;margin:0;background:var(--panel)}
+.chart{position:relative;min-height:220px}.chart>svg{position:absolute;inset:0;width:100%;height:100%}
+table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:600}.note{font-size:13px;color:var(--mute);margin-top:8px}
+@media(max-width:700px){.grid{grid-template-columns:1fr}.steps{margin-left:0;width:100%}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
+<main class="band">
+<span class="tab">OPMT 375 · Human Transformer, scaled up</span>
+<h1>Train an attention head to find the subject</h1>
+<p class="lead" id="lead">Loading…</p>
+
+<div class="fig" id="figbox"><svg id="fig" role="img" aria-label="Chips each word earns from the blank"></svg></div>
+
+<div class="ctl">
+  <button class="pri" id="play">Train</button>
+  <button id="plus">+25 steps</button>
+  <button id="reset">New random start</button>
+  <button id="markov" aria-pressed="false">Markov mode</button>
+  <span class="steps" id="steps">0 steps</span>
+</div>
+
+<div class="build" aria-label="Build a test sentence">
+  <label>Subject<select id="si"></select></label>
+  <label>Subject number<select id="sn"><option value="0">singular</option><option value="1">plural</option></select></label>
+  <label>Distractor<select id="ai"></select></label>
+  <label>Distractor number<select id="an"><option value="0">singular</option><option value="1">plural</option></select></label>
+  <label>Verb<select id="vi"></select></label>
+  <label>&nbsp;<button id="rand">Random sentence</button></label>
+</div>
+
+<div class="grid band" style="padding-inline:0">
+  <section>
+    <h2>How well it agrees</h2>
+    <dl class="stat" id="stat"></dl>
+    <p class="strat" id="strat"></p>
+  </section>
+  <section>
+    <h2>Error at the blank</h2>
+    <div class="chart"><svg id="chart" role="img" aria-label="Error at the blank by training step"></svg></div>
+    <p class="note">Average cross-entropy on the was/were word across the 192 practice sentences. It's the same error teams log on their scoring sheets, measured more precisely.</p>
+  </section>
+</div>
+
+<section style="border-top:1px solid var(--rule);padding-top:20px">
+  <h2>What the room did, and what this does</h2>
+  <table class="stack"><thead><tr><th>In the room</th><th>Here</th></tr></thead><tbody>
+    <tr><td>Key card with 3 features + position badge</td><td>16 learned numbers per word plus 16 per seat, all starting random</td></tr>
+    <tr><td>One shared Query card</td><td>A 16×16 query matrix; keys and values get their own matrices</td></tr>
+    <tr><td>10 chips split by score</td><td>Softmax over query–key scores, shown here as chips rounded to 10</td></tr>
+    <tr><td>Given PLURAL values</td><td>Value vectors, learned too</td></tr>
+    <tr><td>Four nudge rules</td><td>Backpropagation with the Adam optimizer, 16 sentences per step</td></tr>
+    <tr><td>12 sentence strips</td><td>192 practice sentences; 64 more held out to test generalization</td></tr>
+  </tbody></table>
+  <p class="note">Markov mode puts all 10 chips on the word just before the blank and predicts from bigram counts in the practice sentences, just like the post-it chain. The model is one attention head with a residual connection, trained live in your browser.</p>
+</section>
+</main>
+<script>
+{
+// Tiny one-head causal attention language model with hand-written backprop.
+// x_i = E[tok_i] + P[i]; q,k,v = W x; a = softmax(q_t.k_i/sqrt(d)), i<=t
+// r_t = x_t + sum a_i v_i ; logits = Wo r_t + bo ; cross-entropy
+function mulberry(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function makeModel(V,T,d,seed){
+  const r=mulberry(seed||1),g=()=>{let u=0,v=0;while(!u)u=r();v=r();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)};
+  const mk=(n,s)=>{const a=new Float64Array(n);for(let i=0;i<n;i++)a[i]=g()*s;return a};
+  const s=1/Math.sqrt(d);
+  const p={E:mk(V*d,0.5),P:mk(T*d,0.5),Wq:mk(d*d,s),Wk:mk(d*d,s),Wv:mk(d*d,s),Wo:mk(V*d,s),bo:new Float64Array(V)};
+  const m={},v={};for(const k in p){m[k]=new Float64Array(p[k].length);v[k]=new Float64Array(p[k].length)}
+  return {V,T,d,p,m,v,step:0};
+}
+function matvec(W,x,d,out){for(let i=0;i<d;i++){let s=0;for(let j=0;j<d;j++)s+=W[i*d+j]*x[j];out[i]=s}return out}
+function forward(M,toks,markov){
+  const {d,V,p}=M,L=toks.length,X=[],Q=[],K=[],Vv=[];
+  for(let i=0;i<L;i++){const x=new Float64Array(d);for(let j=0;j<d;j++)x[j]=p.E[toks[i]*d+j]+p.P[i*d+j];X.push(x);
+    Q.push(matvec(p.Wq,x,d,new Float64Array(d)));K.push(matvec(p.Wk,x,d,new Float64Array(d)));Vv.push(matvec(p.Wv,x,d,new Float64Array(d)))}
+  const sc=1/Math.sqrt(d),A=[],R=[],Pr=[];
+  for(let t=0;t<L;t++){
+    const a=new Float64Array(t+1);
+    if(markov){a[t]=1}else{let mx=-1e9;for(let i=0;i<=t;i++){let s=0;for(let j=0;j<d;j++)s+=Q[t][j]*K[i][j];a[i]=s*sc;if(a[i]>mx)mx=a[i]}
+      let z=0;for(let i=0;i<=t;i++){a[i]=Math.exp(a[i]-mx);z+=a[i]}for(let i=0;i<=t;i++)a[i]/=z}
+    const rr=new Float64Array(d);for(let j=0;j<d;j++){let s=X[t][j];for(let i=0;i<=t;i++)s+=a[i]*Vv[i][j];rr[j]=s}
+    const lg=new Float64Array(V);let mx=-1e9;for(let c=0;c<V;c++){let s=p.bo[c];for(let j=0;j<d;j++)s+=p.Wo[c*d+j]*rr[j];lg[c]=s;if(s>mx)mx=s}
+    let z=0;for(let c=0;c<V;c++){lg[c]=Math.exp(lg[c]-mx);z+=lg[c]}for(let c=0;c<V;c++)lg[c]/=z;
+    A.push(a);R.push(rr);Pr.push(lg)}
+  return {X,Q,K,Vv,A,R,Pr};
+}
+// accumulate grads for one sequence; returns loss sum and count
+function backward(M,toks,G){
+  const {d,V,p}=M,L=toks.length,f=forward(M,toks),sc=1/Math.sqrt(d);
+  const dX=f.X.map(()=>new Float64Array(d)),dQ=f.X.map(()=>new Float64Array(d)),dK=f.X.map(()=>new Float64Array(d)),dVv=f.X.map(()=>new Float64Array(d));
+  let loss=0;
+  for(let t=0;t<L-1;t++){
+    const y=toks[t+1],pr=f.Pr[t];loss-=Math.log(pr[y]+1e-12);
+    const dr=new Float64Array(d);
+    for(let c=0;c<V;c++){const gl=pr[c]-(c===y?1:0);G.bo[c]+=gl;for(let j=0;j<d;j++){G.Wo[c*d+j]+=gl*f.R[t][j];dr[j]+=p.Wo[c*d+j]*gl}}
+    for(let j=0;j<d;j++)dX[t][j]+=dr[j];
+    const a=f.A[t],da=new Float64Array(t+1);let sum=0;
+    for(let i=0;i<=t;i++){let s=0;for(let j=0;j<d;j++){dVv[i][j]+=a[i]*dr[j];s+=dr[j]*f.Vv[i][j]}da[i]=s;sum+=a[i]*s}
+    for(let i=0;i<=t;i++){const ds=a[i]*(da[i]-sum)*sc;for(let j=0;j<d;j++){dQ[t][j]+=ds*f.K[i][j];dK[i][j]+=ds*f.Q[t][j]}}
+  }
+  for(let i=0;i<L;i++){const x=f.X[i];
+    for(const [W,GW,dz] of [[p.Wq,G.Wq,dQ[i]],[p.Wk,G.Wk,dK[i]],[p.Wv,G.Wv,dVv[i]]])
+      for(let r=0;r<d;r++){const gz=dz[r];if(!gz)continue;for(let c=0;c<d;c++){GW[r*d+c]+=gz*x[c];dX[i][c]+=W[r*d+c]*gz}}
+    for(let j=0;j<d;j++){G.E[toks[i]*d+j]+=dX[i][j];G.P[i*d+j]+=dX[i][j]}}
+  return {loss,n:L-1};
+}
+function zeroG(M){const G={};for(const k in M.p)G[k]=new Float64Array(M.p[k].length);return G}
+function trainBatch(M,batch,lr){
+  const G=zeroG(M);let L=0,N=0;for(const s of batch){const r=backward(M,s,G);L+=r.loss;N+=r.n}
+  M.step++;const b1=0.9,b2=0.999,t=M.step;
+  for(const k in M.p){const P=M.p[k],g=G[k],m=M.m[k],v=M.v[k];
+    for(let i=0;i<P.length;i++){const gi=g[i]/N;m[i]=b1*m[i]+(1-b1)*gi;v[i]=b2*v[i]+(1-b2)*gi*gi;
+      P[i]-=lr*(m[i]/(1-b1**t))/(Math.sqrt(v[i]/(1-b2**t))+1e-8)}}
+  return L/N;
+}
+// Corpus, split, evaluation and strategy detection (shared by page and tests)
+const SUBJ=[['pallet','pallets'],['order','orders'],['container','containers'],['shipment','shipments']];
+const ACT=[['supplier','suppliers'],['carrier','carriers'],['port','ports'],['buyer','buyers']];
+const VERB=[['shipped','damaged'],['delayed','late'],['held','short'],['returned','lost']];
+const VOCAB=['the','was','were','.'];
+const vid=w=>{let i=VOCAB.indexOf(w);if(i<0){VOCAB.push(w);i=VOCAB.length-1}return i};
+function sentence(si,sn,ai,an,vi){return ['the',SUBJ[si][sn],'the',ACT[ai][an],VERB[vi][0],sn?'were':'was',VERB[vi][1],'.'].map(vid)}
+const ALL=[];
+for(let si=0;si<4;si++)for(let sn=0;sn<2;sn++)for(let ai=0;ai<4;ai++)for(let an=0;an<2;an++)for(let vi=0;vi<4;vi++)
+  ALL.push({si,sn,ai,an,vi,t:sentence(si,sn,ai,an,vi)});
+const SPLIT=(()=>{const r=mulberry(99),a=ALL.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
+  return {test:a.slice(0,64),train:a.slice(64)}})();
+const WAS=1,WERE=2;
+function evaluate(M){
+  let acc=0,accT=0,err=0;const sub=[0,0],cnt=[0,0];
+  for(const s of SPLIT.train){const f=forward(M,s.t),p=f.Pr[4];acc+=(p[WAS]>p[WERE]?WAS:WERE)===s.t[5];err-=Math.log(p[s.t[5]]+1e-12)}
+  for(const s of SPLIT.test){const p=forward(M,s.t).Pr[4];accT+=(p[WAS]>p[WERE]?WAS:WERE)===s.t[5]}
+  for(const s of ALL){const a=forward(M,s.t).A[4];sub[s.sn]+=a[1];cnt[s.sn]++}
+  return {acc:acc/SPLIT.train.length,accT:accT/SPLIT.test.length,err:err/SPLIT.train.length,subS:sub[0]/cnt[0],subP:sub[1]/cnt[1]};
+}
+// Markov (bigram) baseline from training sentences: next word after the verb
+const MARKOV=(()=>{const c={};for(const s of SPLIT.train){const k=s.t[4];c[k]=c[k]||{1:0,2:0};c[k][s.t[5]]++}
+  let acc=0;for(const s of SPLIT.test){const k=c[s.t[4]];acc+=((k[1]>=k[2])?1:2)===s.t[5]}return {counts:c,acc:acc/SPLIT.test.length}})();
+function strategy(ev,steps){
+  if(steps<30)return 'Untrained: the chips land almost at random.';
+  if(ev.acc<0.9)return 'Still searching: the head hasn’t found the subject yet.';
+  if(ev.subS>0.7&&ev.subP>0.7)return 'Reads the subject every time, whichever noun is closer.';
+  if(ev.subP>0.7)return 'Shortcut: it reads the subject only when it’s plural, and looks elsewhere otherwise. Still always right.';
+  if(ev.subS>0.7)return 'Shortcut: it reads the subject only when it’s singular, and looks elsewhere otherwise. Still always right.';
+  return 'Shortcut: it reads the subject’s number indirectly, by where the chips don’t go. Still always right.';
+}
+
+const $=id=>document.getElementById(id);
+const NS='http://www.w3.org/2000/svg';
+let seed=1,M,rng,steps=0,running=false,markov=false,hist=[],ev,cur;
+const fill=(el,arr)=>{el.innerHTML=arr.map((w,i)=>`<option value="${i}">${w}</option>`).join('')};
+fill($('si'),SUBJ.map(s=>s[0]));fill($('ai'),ACT.map(s=>s[0]));fill($('vi'),VERB.map(s=>s[0]));
+function setSentence(o){for(const k of['si','sn','ai','an','vi'])$(k).value=o[k];cur=o;render()}
+function readSentence(){cur={};for(const k of['si','sn','ai','an','vi'])cur[k]=+$(k).value;render()}
+function reset(){M=makeModel(VOCAB.length,8,16,seed);rng=mulberry(seed*7+1);steps=0;hist=[];ev=evaluate(M);hist.push([0,ev.err]);render()}
+function chipsFrom(a){const raw=a.map(x=>x*10),fl=raw.map(Math.floor);let left=10-fl.reduce((s,x)=>s+x,0);
+  raw.map((x,i)=>[x-fl[i],i]).sort((p,q)=>q[0]-p[0]).slice(0,left).forEach(([,i])=>fl[i]++);return fl}
+function current(){const t=sentence(cur.si,cur.sn,cur.ai,cur.an,cur.vi);
+  if(markov){const c=MARKOV.counts[t[4]],n=c[1]+c[2];return {t,a:[0,0,0,0,1],pWas:c[1]/n,pWere:c[2]/n}}
+  const f=forward(M,t);return {t,a:Array.from(f.A[4]),pWas:f.Pr[4][WAS],pWere:f.Pr[4][WERE]}}
+function drawFig(){
+  const s=$('fig'),W=s.clientWidth,H=s.clientHeight,c=current(),words=c.t.slice(0,7).map(i=>VOCAB[i]);
+  const chips=chipsFrom(c.a),narrow=W<560,n=narrow?6:7,sw=W/n,rx=Math.min(sw*0.34,30),ry=rx*0.36,gap=ry*1.25;
+  const base=H-(narrow?92:70),top=Math.max(...chips),win=chips.indexOf(top);
+  let g='';
+  for(let i=0;i<5;i++){const cx=sw*(i+.5),col=i===win?'var(--red)':'var(--slate)';
+    g+=`<ellipse cx="${cx}" cy="${base+ry*.6}" rx="${rx*1.15}" ry="${ry*1.1}" fill="var(--panel)"/>`;
+    for(let k=0;k<chips[i];k++){const y=base-k*gap;
+      g+=`<rect x="${cx-rx}" y="${y-gap}" width="${rx*2}" height="${gap}" fill="${col}" opacity=".85"/><ellipse cx="${cx}" cy="${y}" rx="${rx}" ry="${ry}" fill="${col}" opacity=".85"/><ellipse cx="${cx}" cy="${y-gap}" rx="${rx}" ry="${ry}" fill="${col}" stroke="var(--chipEdge)" stroke-width="1.5"/>`}
+    const ly=base-Math.max(chips[i],0)*gap-gap-ry-8;
+    g+=`<text x="${cx}" y="${ly}" text-anchor="middle" font-size="${narrow?13:15}" font-weight="600" fill="${i===win?'var(--red)':'var(--ink)'}">${chips[i]}</text>`}
+  for(let i=0;i<n;i++){const cx=sw*(i+.5),ty=base+ry+(narrow?(i%2?44:24):30);
+    const lbl=i===5?'___':words[i];
+    g+=`<text x="${cx}" y="${ty}" text-anchor="middle" font-size="${narrow?13:16}" fill="${i>4?'var(--mute)':'var(--ink)'}" font-weight="${i===1||i===3?600:400}">${lbl}</text>`}
+  const up=c.pWere>=c.pWas,bx=narrow?W/2:sw*5.5,pw=narrow?Math.min(W-32,320):Math.min(sw*0.9,110),py=narrow?18:Math.max(24,base-150);
+  const bar=(lab,p,y,on)=>`<text x="${bx-pw/2}" y="${y}" font-size="13" fill="var(--ink)" font-weight="${on?600:400}">${lab}</text><text x="${bx+pw/2}" y="${y}" font-size="13" text-anchor="end" fill="var(--mute)">${Math.round(p*100)}%</text><rect x="${bx-pw/2}" y="${y+5}" width="${pw}" height="8" fill="var(--panel)"/><rect x="${bx-pw/2}" y="${y+5}" width="${pw*p}" height="8" fill="${on?'var(--red)':'var(--slate)'}"/>`;
+  g+=`<text x="${bx}" y="${py}" text-anchor="middle" font-size="13" fill="var(--mute)">prediction</text>`+bar('was',c.pWas,py+24,!up)+bar('were',c.pWere,py+56,up);
+  g+=`<text x="${sw*5.5}" y="${base+ry*.6}" text-anchor="middle" font-family="Source Serif 4,Georgia,serif" font-weight="600" font-size="${narrow?20:26}" fill="var(--red)">${up?'were':'was'}</text>`;
+  s.innerHTML=g;
+  const right=(up?WERE:WAS)===c.t[5],w=VOCAB[c.t[win]];
+  $('lead').innerHTML=markov
+    ?`Markov mode: all 10 chips sit on <b>${esc(words[4])}</b>, so the prediction ignores the subject. It says <b>${up?'were':'was'}</b> for every sentence with this verb, and that's ${right?'right this time':'wrong here'}.`
+    :steps===0?`Untrained: the head's chips are spread almost at random. Press Train and watch where they go.`
+    :`After ${steps} steps, the blank gives <b>${top} of 10 chips to “${esc(w)}”</b> and predicts <b>${up?'were':'was'}</b> (${Math.round(Math.max(c.pWas,c.pWere)*100)}%), which is ${right?'correct':'wrong'}.`;
+}
+const esc=x=>String(x).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+function drawChart(){const s=$('chart'),W=s.clientWidth,H=s.clientHeight,p={l:40,r:12,t:12,b:28};
+  const xm=Math.max(100,hist[hist.length-1][0]),ym=Math.max(1,...hist.map(h=>h[1]));
+  const X=x=>p.l+(W-p.l-p.r)*x/xm,Y=y=>p.t+(H-p.t-p.b)*(1-y/ym);
+  let g='';for(const v of[0,ym/2,ym]){g+=`<line x1="${p.l}" x2="${W-p.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--rule)"/><text x="${p.l-6}" y="${Y(v)+4}" text-anchor="end" font-size="13" fill="var(--mute)">${v.toFixed(1)}</text>`}
+  g+=`<text x="${p.l}" y="${H-6}" font-size="13" fill="var(--mute)">0</text><text x="${W-p.r}" y="${H-6}" text-anchor="end" font-size="13" fill="var(--mute)">${xm} steps</text>`;
+  g+=`<polyline fill="none" stroke="var(--red)" stroke-width="2.5" points="${hist.map(h=>X(h[0]).toFixed(1)+','+Y(h[1]).toFixed(1)).join(' ')}"/>`;
+  s.innerHTML=g}
+function drawStats(){const row=(k,v,mk)=>`<dt>${k}</dt><dd>${Math.round(v*100)}%</dd><div class="meter${mk?' mk':''}"><i style="width:${v*100}%"></i></div>`;
+  $('stat').innerHTML=row('Practice sentences (192)',ev.acc)+row('Held-out sentences (64)',ev.accT)+row('Markov chain, held-out',MARKOV.acc,1);
+  $('strat').textContent=strategy(ev,steps);$('steps').textContent=steps+' steps';}
+function render(){drawFig();drawStats();drawChart()}
+function train(k){for(let n=0;n<k;n++){const b=[];for(let i=0;i<16;i++)b.push(SPLIT.train[Math.floor(rng()*SPLIT.train.length)].t);trainBatch(M,b,0.01);steps++;
+  if(steps%5===0){ev=evaluate(M);hist.push([steps,ev.err])}}}
+function loop(){if(!running)return;train(1);render();if(steps>=600){toggle(false);return}requestAnimationFrame(loop)}
+function toggle(on){running=on;$('play').textContent=on?'Pause':'Train';if(on)requestAnimationFrame(loop)}
+$('play').addEventListener('click',()=>toggle(!running));
+$('plus').addEventListener('click',()=>{train(25);ev=evaluate(M);render()});
+$('reset').addEventListener('click',()=>{toggle(false);seed++;reset()});
+$('markov').addEventListener('click',e=>{markov=!markov;e.currentTarget.setAttribute('aria-pressed',markov);render()});
+$('rand').addEventListener('click',()=>{const s=ALL[Math.floor(Math.random()*ALL.length)];setSentence(s)});
+for(const k of['si','sn','ai','an','vi'])$(k).addEventListener('change',readSentence);
+cur={si:0,sn:1,ai:0,an:0,vi:0};for(const k in cur)$(k).value=cur[k];reset();
+const ro=new ResizeObserver(()=>{drawFig();drawChart()});ro.observe($('figbox'));ro.observe($('chart'));
+}
+</script>
+</body></html>

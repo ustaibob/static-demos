@@ -13,6 +13,7 @@ Classroom and analysis demos for foreign agriculture data, network design, and o
 - `network-scenario-simulator.html`: compare distribution-network designs against demand scenarios for annual cost and a 3-day delivery contract.
 - `shortage-contracts.html`: classroom activity for designing information contracts across a drug-shortage supply chain.
 - `ops_explorer.html`: interactive explorer for Little's Law, process analysis, Kingman's equation, EOQ, and safety stock.
+- `train-attention-head.html`: train a one-head causal attention model in the browser to find the subject and predict was or were, with a Markov baseline.
 
 ## FAS API tooling
 
@@ -57,6 +58,7 @@ Then open `http://localhost:3000/`.
 | `/network-scenario-simulator` | Network Scenario Simulator |
 | `/shortage-contracts` | Shortage Chain Contracts |
 | `/ops_explorer` | Equation Explorer |
+| `/train-attention-head` | Train an Attention Head |
 
 The stdio MCP server runs separately:
 
